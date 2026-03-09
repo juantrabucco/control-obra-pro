@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Obra</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+:root{
+--bg:#0e0f11;
+--surface:#161719;
+--surface2:#1e2023;
+--surface3:#262830;
+--border:#2a2c30;
+--border-hover:#3a3d44;
+--accent:#c8f135;
+--accent2:#4fffb0;
+--accent-dim:rgba(200,241,53,0.15);
+--text:#e8e9eb;
+--text2:#a0a3ab;
+--muted:#6b6e75;
+--success:#4fffb0;
+--warning:#ffb347;
+--error:#ff5c5c;
+--info:#5ba8ff;
+--radius:10px;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+
+body{
+font-family:'Syne',sans-serif;
+background:var(--bg);
+color:var(--text);
+min-height:100vh;
+}
+
+.mono{font-family:'DM Mono',monospace}
+
+/* ── Layout ── */
+.wrapper{max-width:1100px;margin:auto;padding:40px 20px}
+
+h1{font-size:2rem;margin-bottom:5px}
+h2{font-size:1.4rem;font-weight:600;margin-bottom:16px}
+
+.subtitle{
+font-family:'DM Mono',monospace;
+color:var(--muted);
+font-size:12px;
+margin-bottom:30px;
+}
+
+/* ── Header Bar ── */
+.topbar{
+display:flex;
+justify-content:space-between;
+align-items:center;
+margin-bottom:30px;
+flex-wrap:wrap;
+gap:12px;
+}
+.topbar-left{display:flex;align-items:center;gap:12px}
+.topbar-right{display:flex;align-items:center;gap:12px}
+.user-badge{
+font-family:'DM Mono',monospace;
+font-size:12px;
+color:var(--muted);
+background:var(--surface2);
+padding:6px 12px;
+border-radius:20px;
+}
+.avatar{
+width:32px;height:32px;border-radius:50%;
+background:var(--accent-dim);
+display:flex;align-items:center;justify-content:center;
+font-weight:700;font-size:13px;color:var(--accent);
+overflow:hidden;
+}
+.avatar img{width:100%;height:100%;object-fit:cover}
+
+/* ── Summary Cards ── */
+.summary{
+display:grid;
+grid-template-columns:repeat(3,1fr);
+gap:12px;
+margin-bottom:20px;
+}
+
+.card{
+background:var(--surface);
+border:1px solid var(--border);
+border-radius:var(--radius);
+padding:20px;
+transition:border-color 200ms ease;
+}
+.card:hover{border-color:var(--border-hover)}
+.card.clickable{cursor:pointer}
+
+.label{
+font-family:'DM Mono',monospace;
+font-size:11px;
+color:var(--muted);
+margin-bottom:5px;
+text-transform:uppercase;
+}
+
+.value{font-size:22px;font-weight:700}
+.value-sm{font-size:16px;font-weight:600}
+
+/* ── Progress ── */
+.progress-wrap{margin-bottom:30px}
+
+.barbg{
+background:var(--surface2);
+height:10px;
+border-radius:50px;
+overflow:hidden;
+}
+
+.bar{
+height:100%;
+background:linear-gradient(90deg,var(--accent2),var(--accent));
+width:0%;
+transition:width 400ms ease;
+}
+
+/* ── Table ── */
+table{
+width:100%;
+border-collapse:collapse;
+background:var(--surface);
+border:1px solid var(--border);
+border-radius:var(--radius);
+overflow:hidden;
+margin-bottom:20px;
+}
+
+thead{
+background:var(--surface2);
+font-family:'DM Mono',monospace;
+font-size:11px;
+color:var(--muted);
+text-transform:uppercase;
+}
+
+th,td{padding:10px;text-align:center}
+td:nth-child(2){text-align:left}
+tr{border-bottom:1px solid var(--border)}
+
+input,select{
+background:transparent;
+border:1px solid transparent;
+color:var(--text);
+padding:6px 8px;
+border-radius:5px;
+width:100%;
+font-family:inherit;
+font-size:13px;
+}
+
+input:focus,select:focus{
+border-color:var(--accent);
+outline:none;
+}
+
+input[type="date"]{
+font-family:'DM Mono',monospace;
+font-size:11px;
+color:var(--text2);
+}
+
+/* ── Buttons ── */
+button{
+padding:10px 18px;
+border:none;
+border-radius:8px;
+cursor:pointer;
+font-family:'Syne',sans-serif;
+font-size:13px;
+font-weight:600;
+transition:all 200ms ease;
+}
+button:hover{filter:brightness(1.1)}
+
+.btn-primary{background:var(--accent);color:#0e0f11}
+.btn-secondary{background:transparent;color:var(--text);border:1px solid var(--border)}
+.btn-danger{background:transparent;color:var(--error);border:1px solid var(--error)}
+.btn-ghost{background:transparent;color:var(--muted);border:none;padding:6px 10px}
+.btn-sm{padding:6px 12px;font-size:12px}
+
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+
+/* ── Obra Cards Grid ── */
+.obras-grid{
+display:grid;
+grid-template-columns:repeat(auto-fill,minmax(300px,1fr));
+gap:16px;
+margin-bottom:30px;
+}
+
+.obra-card{
+background:var(--surface);
+border:1px solid var(--border);
+border-radius:var(--radius);
+padding:24px;
+cursor:pointer;
+transition:all 200ms ease;
+position:relative;
+}
+.obra-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.obra-card h3{font-size:1.1rem;margin-bottom:4px}
+.obra-card .obra-meta{
+font-family:'DM Mono',monospace;
+font-size:11px;
+color:var(--muted);
+margin-bottom:12px;
+}
+.obra-card .obra-progress{
+display:flex;justify-content:space-between;
+font-family:'DM Mono',monospace;
+font-size:12px;
+margin-bottom:6px;
+}
+.obra-status{
+position:absolute;top:16px;right:16px;
+font-family:'DM Mono',monospace;
+font-size:10px;
+padding:3px 8px;
+border-radius:12px;
+}
+.obra-status.activa{background:rgba(79,255,176,0.15);color:var(--success)}
+.obra-status.finalizada{background:rgba(255,92,92,0.15);color:var(--error)}
+
+/* ── Chart ── */
+.chartwrap{
+background:var(--surface);
+border:1px solid var(--border);
+border-radius:var(--radius);
+padding:20px;
+margin-top:30px;
+}
+
+/* ── Modal ── */
+.modal-overlay{
+position:fixed;inset:0;
+background:rgba(0,0,0,0.6);
+backdrop-filter:blur(4px);
+display:flex;align-items:center;justify-content:center;
+z-index:1000;
+animation:fadeIn 200ms ease;
+}
+.modal{
+background:var(--surface);
+border:1px solid var(--border);
+border-radius:12px;
+padding:32px;
+max-width:480px;width:90%;
+}
+.modal h2{margin-bottom:20px}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:24px}
+
+.form-group{margin-bottom:16px}
+.form-group label{
+display:block;
+font-family:'DM Mono',monospace;
+font-size:11px;
+color:var(--muted);
+margin-bottom:6px;
+text-transform:uppercase;
+}
+.form-group input,.form-group select{
+border:1px solid var(--border);
+padding:10px 12px;
+border-radius:8px;
+background:var(--surface2);
+}
+.form-group input:focus,.form-group select:focus{
+border-color:var(--accent);
+}
+
+.field-error{
+display:block;
+font-size:11px;
+color:var(--error);
+margin-top:4px;
+font-family:'DM Mono',monospace;
+}
+
+/* ── Login ── */
+.login-wrap{
+min-height:100vh;
+display:flex;
+align-items:center;
+justify-content:center;
+padding:20px;
+}
+.login-box{
+background:var(--surface);
+border:1px solid var(--border);
+border-radius:16px;
+padding:48px 40px;
+max-width:400px;
+width:100%;
+text-align:center;
+}
+.login-box h1{margin-bottom:8px;font-size:1.8rem}
+.login-box .subtitle{margin-bottom:24px}
+.login-box .form-group{text-align:left}
+.login-box .form-group input{width:100%}
+.login-divider{
+display:flex;align-items:center;gap:12px;
+margin:20px 0;
+color:var(--muted);
+font-size:12px;
+}
+.login-divider::before,.login-divider::after{
+content:'';flex:1;height:1px;background:var(--border);
+}
+.btn-google{
+width:100%;
+padding:12px;
+background:var(--surface2);
+color:var(--text);
+border:1px solid var(--border);
+border-radius:8px;
+font-size:14px;
+display:flex;align-items:center;justify-content:center;gap:10px;
+}
+.btn-google:hover{border-color:var(--border-hover)}
+.btn-google svg{width:18px;height:18px}
+.login-toggle{
+margin-top:16px;
+font-size:13px;
+color:var(--muted);
+}
+.login-toggle a{color:var(--accent);cursor:pointer;text-decoration:none}
+.login-toggle a:hover{text-decoration:underline}
+.login-error{
+background:rgba(255,92,92,0.1);
+border:1px solid var(--error);
+color:var(--error);
+padding:10px 14px;
+border-radius:8px;
+font-size:12px;
+margin-bottom:16px;
+display:none;
+}
+
+/* ── Tabs ── */
+.tabs{
+display:flex;
+gap:0;
+margin-bottom:24px;
+border-bottom:1px solid var(--border);
+}
+.tab{
+padding:10px 20px;
+font-family:'DM Mono',monospace;
+font-size:12px;
+color:var(--muted);
+cursor:pointer;
+border-bottom:2px solid transparent;
+transition:all 200ms ease;
+}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+
+/* ── Historial ── */
+.historial-table{font-size:13px}
+.historial-table td{font-family:'DM Mono',monospace;font-size:12px}
+.historial-table .change-up{color:var(--success)}
+.historial-table .change-down{color:var(--error)}
+
+/* ── Colaboradores ── */
+.colab-list{display:flex;flex-direction:column;gap:8px}
+.colab-item{
+display:flex;align-items:center;justify-content:space-between;
+background:var(--surface2);
+padding:12px 16px;
+border-radius:8px;
+}
+.colab-info{display:flex;align-items:center;gap:12px}
+.colab-role{
+font-family:'DM Mono',monospace;
+font-size:10px;
+padding:3px 8px;
+border-radius:12px;
+background:var(--accent-dim);
+color:var(--accent);
+text-transform:uppercase;
+}
+
+/* ── Toast ── */
+#toasts{
+position:fixed;bottom:20px;right:20px;z-index:9999;
+display:flex;flex-direction:column;gap:8px;
+pointer-events:none;
+}
+.toast{
+background:var(--surface);
+border:1px solid var(--border);
+border-radius:8px;
+padding:12px 20px;
+font-size:13px;
+border-left:4px solid var(--info);
+opacity:0;transform:translateX(40px);
+transition:all 300ms ease;
+pointer-events:auto;
+}
+.toast.show{opacity:1;transform:translateX(0)}
+.toast-success{border-left-color:var(--success)}
+.toast-error{border-left-color:var(--error)}
+.toast-warning{border-left-color:var(--warning)}
+
+/* ── Loading ── */
+.skeleton{
+background:linear-gradient(90deg,var(--surface2) 25%,var(--surface3) 50%,var(--surface2) 75%);
+background-size:200% 100%;
+animation:shimmer 1.5s infinite;
+border-radius:6px;
+height:20px;
+}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+/* ── Back link ── */
+.back-link{
+display:inline-flex;align-items:center;gap:6px;
+color:var(--muted);
+font-family:'DM Mono',monospace;
+font-size:12px;
+cursor:pointer;
+margin-bottom:16px;
+transition:color 200ms ease;
+}
+.back-link:hover{color:var(--accent)}
+
+/* ── Responsive ── */
+@media(max-width:640px){
+  .summary{grid-template-columns:1fr}
+  .topbar{flex-direction:column;align-items:flex-start}
+  table{display:block;overflow-x:auto}
+  .obras-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+
+<body>
+<div id="app"></div>
+<div id="toasts"></div>
+
+<script>
+// ─── Supabase Config ───
+const SUPABASE_URL='https://dirnsuyshivbkveakkyf.supabase.co'
+const SUPABASE_KEY='sb_publishable_CKEnkKOPq6v1_soPdOMbQw_v4l7GaAj'
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY)
+
+// ─── State ───
+let state={
+  user:null,
+  profile:null,
+  obras:[],
+  currentObraId:null,
+  currentObra:null,
+  rubros:[],
+  historial:[],
+  colaboradores:[],
+  activeTab:'rubros',
+  loginMode:'signin'
+}
+
+const chartColors=['#c8f135','#4fffb0','#5ba8ff','#ffb347','#ff5c5c','#b88cff','#ff8cc8','#5ce1ff','#ff9e5c','#a8ff5c']
+let doughnutChart=null
+
+// ─── Helpers ───
+function fmt(n){return Number(n).toLocaleString('es-AR',{maximumFractionDigits:0})}
+function esc(s){return String(s).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]))}
+function fmtDate(d){if(!d)return'—';const dt=new Date(d);return dt.toLocaleDateString('es-AR',{day:'2-digit',month:'short',year:'numeric'})}
+function fmtDateTime(d){if(!d)return'—';const dt=new Date(d);return dt.toLocaleDateString('es-AR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}
+function initials(name){return(name||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)}
+
+// ─── Toast ───
+function showToast(message,type='info',duration=4000){
+  const c=document.getElementById('toasts')
+  const t=document.createElement('div')
+  t.className=`toast toast-${type}`
+  t.textContent=message
+  c.appendChild(t)
+  requestAnimationFrame(()=>t.classList.add('show'))
+  setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),300)},duration)
+}
+
+// ─── DB Helpers ───
+async function dbCall(fn){
+  const{data,error}=await fn
+  if(error){console.error(error);showToast(error.message,'error');return null}
+  return data
+}
+
+// ─── Debounce ───
+const _dbt={}
+function debounce(key,fn,ms=800){clearTimeout(_dbt[key]);_dbt[key]=setTimeout(fn,ms)}
+
+// ─── Auth ───
+async function initAuth(){
+  const{data:{session}}=await db.auth.getSession()
+  if(session){
+    state.user=session.user
+    await loadProfile()
+    await loadObras()
+    renderApp()
+  } else {
+    renderApp()
+  }
+
+  db.auth.onAuthStateChange(async(event,session)=>{
+    if(event==='SIGNED_IN'&&session){
+      state.user=session.user
+      await loadProfile()
+      await loadObras()
+      renderApp()
+    } else if(event==='SIGNED_OUT'){
+      state.user=null
+      state.profile=null
+      state.obras=[]
+      state.currentObraId=null
+      renderApp()
+    }
+  })
+}
+
+async function signIn(email,password){
+  const{error}=await db.auth.signInWithPassword({email,password})
+  if(error){return error.message}
+  return null
+}
+
+async function signUp(email,password,nombre){
+  const{error}=await db.auth.signUp({email,password,options:{data:{full_name:nombre}}})
+  if(error){return error.message}
+  return null
+}
+
+async function signInWithGoogle(){
+  const{error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.origin+window.location.pathname}})
+  if(error){showToast(error.message,'error')}
+}
+
+async function signOut(){
+  await db.auth.signOut()
+}
+
+// ─── Data Loading ───
+async function loadProfile(){
+  if(!state.user)return
+  const data=await dbCall(db.from('profiles').select('*').eq('id',state.user.id).single())
+  state.profile=data
+}
+
+async function loadObras(){
+  if(!state.user)return
+  const owned=await dbCall(db.from('obras').select('*').order('created_at',{ascending:false}))||[]
+  state.obras=owned
+}
+
+async function loadObraDetalle(obraId){
+  state.currentObraId=obraId
+  const obra=await dbCall(db.from('obras').select('*').eq('id',obraId).single())
+  state.currentObra=obra
+  const rubros=await dbCall(db.from('rubros').select('*').eq('obra_id',obraId).order('orden'))||[]
+  state.rubros=rubros
+  await loadHistorial(obraId)
+  await loadColaboradores(obraId)
+}
+
+async function loadHistorial(obraId){
+  const rubroIds=state.rubros.map(r=>r.id)
+  if(!rubroIds.length){state.historial=[];return}
+  const data=await dbCall(
+    db.from('registros_avance')
+      .select('*,rubros(concepto),profiles(nombre)')
+      .in('rubro_id',rubroIds)
+      .order('registrado_en',{ascending:false})
+      .limit(30)
+  )||[]
+  state.historial=data
+}
+
+async function loadColaboradores(obraId){
+  const data=await dbCall(
+    db.from('obra_colaboradores')
+      .select('*,profiles(nombre,email,avatar_url)')
+      .eq('obra_id',obraId)
+  )||[]
+  state.colaboradores=data
+}
+
+// ─── CRUD: Obras ───
+async function createObra(nombre,ubicacion,fechaInicio,fechaFin){
+  const row={owner_id:state.user.id,nombre,ubicacion,fecha_inicio:fechaInicio||null,fecha_fin_estimada:fechaFin||null}
+  const data=await dbCall(db.from('obras').insert(row).select().single())
+  if(data){
+    const rubrosDefault=[
+      {obra_id:data.id,concepto:'DEMOLICIÓN',presupuesto:0,orden:1},
+      {obra_id:data.id,concepto:'ALBAÑILERÍA',presupuesto:0,orden:2},
+      {obra_id:data.id,concepto:'PINTURA',presupuesto:0,orden:3},
+      {obra_id:data.id,concepto:'PISOS',presupuesto:0,orden:4},
+      {obra_id:data.id,concepto:'ABERTURAS',presupuesto:0,orden:5},
+    ]
+    await dbCall(db.from('rubros').insert(rubrosDefault))
+    await loadObras()
+    showToast('Obra creada','success')
+    renderApp()
+  }
+}
+
+async function deleteObra(obraId){
+  await dbCall(db.from('obras').delete().eq('id',obraId))
+  state.currentObraId=null
+  state.currentObra=null
+  await loadObras()
+  renderApp()
+  showToast('Obra eliminada','success')
+}
+
+async function updateObra(obraId,fields){
+  await dbCall(db.from('obras').update(fields).eq('id',obraId))
+}
+
+// ─── CRUD: Rubros ───
+async function saveRubro(rubro){
+  const{id,concepto,presupuesto,avance,fecha_fin_estimada,orden}=rubro
+  await dbCall(db.from('rubros').update({concepto,presupuesto,avance,fecha_fin_estimada,orden,updated_at:new Date().toISOString()}).eq('id',id))
+}
+
+async function updateAvance(rubro,newAvance){
+  const oldAvance=rubro.avance
+  if(oldAvance===newAvance)return
+  rubro.avance=newAvance
+  await saveRubro(rubro)
+  const ejecutado=rubro.presupuesto*(newAvance/100)
+  await dbCall(db.from('registros_avance').insert({
+    rubro_id:rubro.id,
+    user_id:state.user.id,
+    avance_anterior:oldAvance,
+    avance_nuevo:newAvance,
+    ejecutado
+  }))
+}
+
+async function addRubro(obraId){
+  const maxOrden=state.rubros.reduce((m,r)=>Math.max(m,r.orden||0),0)
+  const data=await dbCall(db.from('rubros').insert({obra_id:obraId,concepto:'',presupuesto:0,avance:0,orden:maxOrden+1}).select().single())
+  if(data){
+    state.rubros.push(data)
+    renderObraDetalle()
+  }
+}
+
+async function deleteRubro(rubroId){
+  await dbCall(db.from('rubros').delete().eq('id',rubroId))
+  state.rubros=state.rubros.filter(r=>r.id!==rubroId)
+  renderObraDetalle()
+  showToast('Rubro eliminado','success')
+}
+
+// ─── CRUD: Colaboradores ───
+async function inviteColaborador(obraId,email,rol){
+  const profile=await dbCall(db.from('profiles').select('id').eq('email',email).single())
+  if(!profile){showToast('No se encontró usuario con ese email','error');return}
+  if(profile.id===state.user.id){showToast('No podés invitarte a vos mismo','warning');return}
+  const exists=state.colaboradores.find(c=>c.user_id===profile.id)
+  if(exists){showToast('Ya es colaborador','warning');return}
+  await dbCall(db.from('obra_colaboradores').insert({obra_id:obraId,user_id:profile.id,rol}))
+  await loadColaboradores(obraId)
+  renderObraDetalle()
+  showToast('Colaborador agregado','success')
+}
+
+async function removeColaborador(colabId,obraId){
+  await dbCall(db.from('obra_colaboradores').delete().eq('id',colabId))
+  await loadColaboradores(obraId)
+  renderObraDetalle()
+  showToast('Colaborador eliminado','success')
+}
+
+// ─── CSV Export ───
+function exportCSV(){
+  const headers=['Rubro','Presupuesto','% Avance','Ejecutado','Fecha Estimada']
+  const rows=state.rubros.map(r=>[
+    r.concepto,r.presupuesto,r.avance,
+    (r.presupuesto*(r.avance/100)).toFixed(0),
+    r.fecha_fin_estimada||''
+  ])
+  const csv=[headers,...rows].map(r=>r.map(c=>`"${c}"`).join(',')).join('\n')
+  const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'})
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(blob)
+  a.download=`${state.currentObra?.nombre||'obra'}.csv`
+  a.click()
+  URL.revokeObjectURL(a.href)
+}
+
+// ─── Modal Helper ───
+function showModal(title,bodyHTML,onConfirm){
+  const overlay=document.createElement('div')
+  overlay.className='modal-overlay'
+  overlay.innerHTML=`<div class="modal"><h2>${esc(title)}</h2><div class="modal-body">${bodyHTML}</div><div class="modal-actions"><button class="btn-secondary" data-action="cancel">Cancelar</button><button class="btn-primary" data-action="confirm">Confirmar</button></div></div>`
+  overlay.querySelector('[data-action="cancel"]').onclick=()=>overlay.remove()
+  overlay.querySelector('[data-action="confirm"]').onclick=()=>{onConfirm(overlay);overlay.remove()}
+  overlay.onclick=(e)=>{if(e.target===overlay)overlay.remove()}
+  document.body.appendChild(overlay)
+  return overlay
+}
+
+// ═══════════════════════════════════════════
+// RENDERS
+// ═══════════════════════════════════════════
+
+function renderApp(){
+  const app=document.getElementById('app')
+  if(!state.user){
+    renderLogin(app)
+  } else if(state.currentObraId){
+    renderObraDetalleWrap(app)
+  } else {
+    renderObrasGrid(app)
+  }
+}
+
+// ─── Login ───
+function renderLogin(app){
+  const isSignUp=state.loginMode==='signup'
+  app.innerHTML=`
+<div class="login-wrap">
+<div class="login-box">
+  <h1>Control de Obra</h1>
+  <div class="subtitle">Gestión integral de obras</div>
+  <div id="login-error" class="login-error"></div>
+  <button class="btn-google" id="btn-google">
+    <svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+    Continuar con Google
+  </button>
+  <div class="login-divider">o</div>
+  ${isSignUp?`
+  <div class="form-group"><label>Nombre</label><input id="auth-name" placeholder="Tu nombre"></div>
+  `:''}
+  <div class="form-group"><label>Email</label><input id="auth-email" type="email" placeholder="tu@email.com"></div>
+  <div class="form-group"><label>Contraseña</label><input id="auth-pass" type="password" placeholder="••••••••"></div>
+  <button class="btn-primary" style="width:100%;margin-top:8px" id="btn-auth">${isSignUp?'Crear cuenta':'Ingresar'}</button>
+  <div class="login-toggle">${isSignUp?'¿Ya tenés cuenta? <a id="toggle-auth">Ingresar</a>':'¿No tenés cuenta? <a id="toggle-auth">Crear cuenta</a>'}</div>
+</div>
+</div>`
+
+  document.getElementById('btn-google').onclick=()=>signInWithGoogle()
+  document.getElementById('toggle-auth').onclick=()=>{state.loginMode=isSignUp?'signin':'signup';renderApp()}
+
+  document.getElementById('btn-auth').onclick=async()=>{
+    const email=document.getElementById('auth-email').value.trim()
+    const pass=document.getElementById('auth-pass').value
+    const errEl=document.getElementById('login-error')
+
+    if(!email||!pass){errEl.textContent='Completá email y contraseña';errEl.style.display='block';return}
+
+    errEl.style.display='none'
+    const btn=document.getElementById('btn-auth')
+    btn.disabled=true;btn.textContent='Cargando...'
+
+    let err
+    if(isSignUp){
+      const nombre=document.getElementById('auth-name')?.value.trim()||''
+      err=await signUp(email,pass,nombre)
+      if(!err){showToast('Cuenta creada. Revisá tu email para confirmar.','success');state.loginMode='signin';renderApp();return}
+    } else {
+      err=await signIn(email,pass)
+    }
+    if(err){errEl.textContent=err;errEl.style.display='block';btn.disabled=false;btn.textContent=isSignUp?'Crear cuenta':'Ingresar'}
+  }
+
+  document.getElementById('auth-pass').onkeydown=(e)=>{if(e.key==='Enter')document.getElementById('btn-auth').click()}
+}
+
+// ─── Obras Grid ───
+function renderObrasGrid(app){
+  const obras=state.obras
+  const totalPresup=obras.reduce((s,o)=>s,0)
+  const userName=state.profile?.nombre||state.user?.email||''
+
+  app.innerHTML=`
+<div class="wrapper">
+  <div class="topbar">
+    <div class="topbar-left">
+      <h1>Mis Obras</h1>
+    </div>
+    <div class="topbar-right">
+      <div class="avatar">${state.profile?.avatar_url?`<img src="${esc(state.profile.avatar_url)}">`:initials(userName)}</div>
+      <span class="user-badge">${esc(userName)}</span>
+      <button class="btn-ghost btn-sm" id="btn-logout">Salir</button>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn-primary" id="btn-new-obra">+ Nueva Obra</button>
+  </div>
+
+  ${obras.length===0?`
+  <div style="text-align:center;padding:60px 20px;color:var(--muted)">
+    <div style="font-size:48px;margin-bottom:16px">🏗️</div>
+    <p>Todavía no tenés obras.</p>
+    <p style="font-size:13px;margin-top:8px">Creá tu primera obra para empezar.</p>
+  </div>
+  `:`
+  <div class="obras-grid" id="obras-grid"></div>
+  `}
+</div>`
+
+  document.getElementById('btn-logout').onclick=()=>signOut()
+  document.getElementById('btn-new-obra').onclick=()=>showNewObraModal()
+
+  if(obras.length){
+    const grid=document.getElementById('obras-grid')
+    obras.forEach(o=>{
+      const card=document.createElement('div')
+      card.className='obra-card'
+      card.innerHTML=`
+        <span class="obra-status ${o.estado}">${o.estado}</span>
+        <h3>${esc(o.nombre)}</h3>
+        <div class="obra-meta">${esc(o.ubicacion||'Sin ubicación')} · ${fmtDate(o.fecha_inicio)}</div>
+        <div class="obra-progress"><span>Creada ${fmtDate(o.created_at)}</span></div>
+        <div class="barbg"><div class="bar" style="width:0%"></div></div>
+      `
+      card.onclick=()=>navigateToObra(o.id)
+      grid.appendChild(card)
+    })
+  }
+}
+
+function showNewObraModal(){
+  showModal('Nueva Obra',`
+    <div class="form-group"><label>Nombre</label><input id="m-nombre" placeholder="Ej: Posadas 2553"></div>
+    <div class="form-group"><label>Ubicación</label><input id="m-ubicacion" placeholder="Ej: San Isidro"></div>
+    <div class="form-group"><label>Fecha inicio</label><input id="m-fi" type="date"></div>
+    <div class="form-group"><label>Fecha fin estimada</label><input id="m-ff" type="date"></div>
+  `,async(overlay)=>{
+    const nombre=overlay.querySelector('#m-nombre').value.trim()
+    const ubicacion=overlay.querySelector('#m-ubicacion').value.trim()
+    const fi=overlay.querySelector('#m-fi').value
+    const ff=overlay.querySelector('#m-ff').value
+    if(!nombre){showToast('El nombre es obligatorio','warning');return}
+    await createObra(nombre,ubicacion,fi,ff)
+  })
+}
+
+// ─── Navigate ───
+async function navigateToObra(obraId){
+  const app=document.getElementById('app')
+  app.innerHTML=`<div class="wrapper"><div class="skeleton" style="height:40px;margin-bottom:16px"></div><div class="skeleton" style="height:200px;margin-bottom:16px"></div><div class="skeleton" style="height:300px"></div></div>`
+  await loadObraDetalle(obraId)
+  renderObraDetalleWrap(app)
+}
+
+function navigateBack(){
+  state.currentObraId=null
+  state.currentObra=null
+  state.rubros=[]
+  state.historial=[]
+  state.colaboradores=[]
+  state.activeTab='rubros'
+  if(doughnutChart){doughnutChart.destroy();doughnutChart=null}
+  renderApp()
+}
+
+// ─── Obra Detalle ───
+function renderObraDetalleWrap(app){
+  const o=state.currentObra
+  if(!o){renderApp();return}
+  const userName=state.profile?.nombre||state.user?.email||''
+  const isOwner=o.owner_id===state.user.id
+
+  let total=0,exec=0
+  state.rubros.forEach(r=>{total+=Number(r.presupuesto);exec+=Number(r.presupuesto)*(r.avance/100)})
+  const pct=total?exec/total*100:0
+
+  app.innerHTML=`
+<div class="wrapper">
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="back-link" id="btn-back">← Mis Obras</div>
+    </div>
+    <div class="topbar-right">
+      <div class="avatar">${state.profile?.avatar_url?`<img src="${esc(state.profile.avatar_url)}">`:initials(userName)}</div>
+      <span class="user-badge">${esc(userName)}</span>
+      <button class="btn-ghost btn-sm" id="btn-logout2">Salir</button>
+    </div>
+  </div>
+
+  <h1>${esc(o.nombre)}</h1>
+  <div class="subtitle">${esc(o.ubicacion||'')} ${o.fecha_inicio?'· Inicio: '+fmtDate(o.fecha_inicio):''} ${o.fecha_fin_estimada?'· Fin est.: '+fmtDate(o.fecha_fin_estimada):''}</div>
+
+  <div class="summary">
+    <div class="card"><div class="label">Presupuesto Total</div><div class="value mono">$ ${fmt(total)}</div></div>
+    <div class="card"><div class="label">Ejecutado</div><div class="value mono">$ ${fmt(exec)}</div></div>
+    <div class="card"><div class="label">Avance</div><div class="value mono">${pct.toFixed(1)}%</div></div>
+  </div>
+
+  <div class="progress-wrap"><div class="barbg"><div class="bar" id="bar" style="width:${pct}%"></div></div></div>
+
+  <div class="tabs">
+    <div class="tab ${state.activeTab==='rubros'?'active':''}" data-tab="rubros">Rubros</div>
+    <div class="tab ${state.activeTab==='historial'?'active':''}" data-tab="historial">Historial</div>
+    <div class="tab ${state.activeTab==='colaboradores'?'active':''}" data-tab="colaboradores">Colaboradores</div>
+  </div>
+
+  <div id="tab-content"></div>
+
+  <div class="chartwrap"><canvas id="chart"></canvas></div>
+
+  ${isOwner?`<div style="margin-top:30px;padding-top:20px;border-top:1px solid var(--border)">
+    <button class="btn-danger btn-sm" id="btn-delete-obra">Eliminar obra</button>
+    <button class="btn-secondary btn-sm" id="btn-toggle-estado" style="margin-left:8px">${o.estado==='activa'?'Marcar como finalizada':'Reactivar'}</button>
+  </div>`:''}
+</div>`
+
+  document.getElementById('btn-back').onclick=()=>navigateBack()
+  document.getElementById('btn-logout2').onclick=()=>signOut()
+
+  document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+    state.activeTab=t.dataset.tab
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'))
+    t.classList.add('active')
+    renderTabContent()
+  })
+
+  if(isOwner){
+    document.getElementById('btn-delete-obra').onclick=()=>{
+      if(confirm('¿Eliminar esta obra y todos sus datos?'))deleteObra(o.id)
+    }
+    document.getElementById('btn-toggle-estado').onclick=async()=>{
+      const newEstado=o.estado==='activa'?'finalizada':'activa'
+      await updateObra(o.id,{estado:newEstado})
+      o.estado=newEstado
+      renderObraDetalleWrap(app)
+      showToast('Estado actualizado','success')
+    }
+  }
+
+  renderTabContent()
+  drawChart()
+}
+
+function renderTabContent(){
+  const c=document.getElementById('tab-content')
+  if(!c)return
+  switch(state.activeTab){
+    case 'rubros':renderRubrosTab(c);break
+    case 'historial':renderHistorialTab(c);break
+    case 'colaboradores':renderColaboradoresTab(c);break
+  }
+}
+
+function renderObraDetalle(){
+  renderObraDetalleWrap(document.getElementById('app'))
+}
+
+// ─── Rubros Tab ───
+function renderRubrosTab(container){
+  let total=0
+  state.rubros.forEach(r=>total+=Number(r.presupuesto))
+
+  let html=`
+<table>
+<thead><tr>
+  <th>#</th><th>Rubro</th><th>Presupuesto</th><th>% Avance</th><th>Ejecutado</th><th>Incidencia</th><th>Fecha Est.</th><th></th>
+</tr></thead>
+<tbody>`
+
+  state.rubros.forEach((r,i)=>{
+    const e=r.presupuesto*(r.avance/100)
+    const inc=total?((r.presupuesto/total)*100):0
+    html+=`<tr>
+      <td>${i+1}</td>
+      <td><input value="${esc(r.concepto)}" data-i="${i}" data-f="concepto"></td>
+      <td><input type="number" value="${r.presupuesto}" data-i="${i}" data-f="presupuesto"></td>
+      <td><input type="number" value="${r.avance}" min="0" max="100" data-i="${i}" data-f="avance"></td>
+      <td class="mono">${fmt(e)}</td>
+      <td class="mono">${inc.toFixed(1)}%</td>
+      <td><input type="date" value="${r.fecha_fin_estimada||''}" data-i="${i}" data-f="fecha_fin_estimada"></td>
+      <td><button class="btn-ghost btn-sm" data-del="${i}">✕</button></td>
+    </tr>`
+  })
+
+  html+=`</tbody></table>
+  <div class="actions">
+    <button class="btn-primary btn-sm" id="btn-add-rubro">+ Agregar rubro</button>
+    <button class="btn-secondary btn-sm" id="btn-export">Exportar CSV</button>
+  </div>`
+
+  container.innerHTML=html
+
+  container.querySelectorAll('input[data-f]').forEach(inp=>{
+    const idx=parseInt(inp.dataset.i)
+    const field=inp.dataset.f
+    const rubro=state.rubros[idx]
+
+    if(field==='avance'){
+      inp.onchange=async()=>{
+        const val=Math.min(100,Math.max(0,Number(inp.value)||0))
+        inp.value=val
+        await updateAvance(rubro,val)
+        renderObraDetalle()
+      }
+    } else if(field==='concepto'){
+      inp.oninput=()=>{
+        rubro.concepto=inp.value
+        debounce(`c-${idx}`,()=>saveRubro(rubro))
+      }
+    } else if(field==='presupuesto'){
+      inp.oninput=()=>{
+        rubro.presupuesto=Number(inp.value)||0
+        debounce(`p-${idx}`,()=>{saveRubro(rubro);renderObraDetalle()})
+      }
+    } else if(field==='fecha_fin_estimada'){
+      inp.onchange=()=>{
+        rubro.fecha_fin_estimada=inp.value||null
+        saveRubro(rubro)
+      }
+    }
+  })
+
+  container.querySelectorAll('[data-del]').forEach(btn=>{
+    btn.onclick=()=>{
+      const idx=parseInt(btn.dataset.del)
+      if(confirm('¿Eliminar este rubro?'))deleteRubro(state.rubros[idx].id)
+    }
+  })
+
+  document.getElementById('btn-add-rubro').onclick=()=>addRubro(state.currentObraId)
+  document.getElementById('btn-export').onclick=()=>exportCSV()
+}
+
+// ─── Historial Tab ───
+function renderHistorialTab(container){
+  if(!state.historial.length){
+    container.innerHTML='<div style="text-align:center;padding:40px;color:var(--muted)">Sin registros de avance todavía</div>'
+    return
+  }
+
+  let html=`<table class="historial-table"><thead><tr><th>Rubro</th><th>Anterior</th><th>Nuevo</th><th>Ejecutado</th><th>Usuario</th><th>Fecha</th></tr></thead><tbody>`
+  state.historial.forEach(h=>{
+    const diff=h.avance_nuevo-h.avance_anterior
+    const cls=diff>0?'change-up':'change-down'
+    html+=`<tr>
+      <td style="text-align:left">${esc(h.rubros?.concepto||'—')}</td>
+      <td>${h.avance_anterior}%</td>
+      <td class="${cls}">${h.avance_nuevo}% (${diff>0?'+':''}${diff}%)</td>
+      <td>$ ${fmt(h.ejecutado||0)}</td>
+      <td>${esc(h.profiles?.nombre||'—')}</td>
+      <td>${fmtDateTime(h.registrado_en)}</td>
+    </tr>`
+  })
+  html+=`</tbody></table>`
+  container.innerHTML=html
+}
+
+// ─── Colaboradores Tab ───
+function renderColaboradoresTab(container){
+  const isOwner=state.currentObra?.owner_id===state.user.id
+
+  let html=''
+  if(isOwner){
+    html+=`<div class="actions"><button class="btn-primary btn-sm" id="btn-invite">+ Invitar colaborador</button></div>`
+  }
+
+  html+=`<div class="colab-list">`
+
+  html+=`<div class="colab-item">
+    <div class="colab-info">
+      <div class="avatar" style="width:28px;height:28px;font-size:11px">${initials(state.profile?.nombre||'')}</div>
+      <div>
+        <div style="font-size:13px;font-weight:600">${esc(state.profile?.nombre||state.user.email)}</div>
+        <div style="font-size:11px;color:var(--muted)">${esc(state.user.email)}</div>
+      </div>
+    </div>
+    <span class="colab-role" style="background:rgba(91,168,255,0.15);color:var(--info)">OWNER</span>
+  </div>`
+
+  state.colaboradores.forEach(c=>{
+    const p=c.profiles||{}
+    html+=`<div class="colab-item">
+      <div class="colab-info">
+        <div class="avatar" style="width:28px;height:28px;font-size:11px">${p.avatar_url?`<img src="${esc(p.avatar_url)}">`:initials(p.nombre||'')}</div>
+        <div>
+          <div style="font-size:13px;font-weight:600">${esc(p.nombre||'—')}</div>
+          <div style="font-size:11px;color:var(--muted)">${esc(p.email||'')}</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="colab-role">${c.rol.toUpperCase()}</span>
+        ${isOwner?`<button class="btn-ghost btn-sm" data-rm-colab="${c.id}">✕</button>`:''}
+      </div>
+    </div>`
+  })
+
+  html+=`</div>`
+  container.innerHTML=html
+
+  if(isOwner){
+    document.getElementById('btn-invite')?.addEventListener('click',()=>{
+      showModal('Invitar Colaborador',`
+        <div class="form-group"><label>Email del usuario</label><input id="m-colab-email" type="email" placeholder="usuario@email.com"></div>
+        <div class="form-group"><label>Rol</label><select id="m-colab-rol"><option value="editor">Editor</option><option value="viewer">Viewer (solo lectura)</option><option value="admin">Admin</option></select></div>
+      `,async(overlay)=>{
+        const email=overlay.querySelector('#m-colab-email').value.trim()
+        const rol=overlay.querySelector('#m-colab-rol').value
+        if(!email){showToast('Ingresá un email','warning');return}
+        await inviteColaborador(state.currentObraId,email,rol)
+      })
+    })
+
+    container.querySelectorAll('[data-rm-colab]').forEach(btn=>{
+      btn.onclick=()=>{
+        if(confirm('¿Quitar este colaborador?'))removeColaborador(btn.dataset.rmColab,state.currentObraId)
+      }
+    })
+  }
+}
+
+// ─── Chart ───
+function drawChart(){
+  const canvas=document.getElementById('chart')
+  if(!canvas)return
+  const labels=state.rubros.map(r=>r.concepto||'Sin nombre')
+  const values=state.rubros.map(r=>r.presupuesto)
+
+  if(doughnutChart)doughnutChart.destroy()
+
+  doughnutChart=new Chart(canvas,{
+    type:'doughnut',
+    data:{
+      labels,
+      datasets:[{data:values,backgroundColor:chartColors.slice(0,values.length),borderWidth:0}]
+    },
+    options:{
+      responsive:true,
+      plugins:{
+        legend:{labels:{color:'#e8e9eb',font:{family:'DM Mono',size:11}}}
+      }
+    }
+  })
+}
+
+// ─── Init ───
+initAuth()
+
+</script>
+</body>
+</html>
